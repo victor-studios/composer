@@ -1,0 +1,20 @@
+name: zz
+on: {push: {branches: ['ci-**']}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    strategy: {fail-fast: false, matrix: {s: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: PHP-CS-Fixer/PHP-CS-Fixer, path: c}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.5', coverage: none, tools: composer}
+      - run: |
+          set +e; cd c; cp ../scan.php .
+          composer update -q --no-interaction --ignore-platform-req=php+ 2>&1 | tail -3
+          composer require -q --dev --no-interaction --ignore-platform-req=php+ -W nikic/php-parser:^5 2>&1 | tail -3
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/php/php-src /tmp/ps; (cd /tmp/ps; git sparse-checkout set Zend/tests tests/lang tests/classes ext/standard/tests ext/reflection/tests ext/spl/tests >/dev/null 2>&1)
+          php -v | head -1 | sed 's/^/TRY /'
+          timeout 1700 php scan.php ${{matrix.s}} 16 /tmp/ps/Zend/tests /tmp/ps/tests/lang /tmp/ps/tests/classes /tmp/ps/ext/standard/tests /tmp/ps/ext/reflection/tests /tmp/ps/ext/spl/tests > o.log 2>&1; echo "TRY exit $?"; grep '^TRY' o.log || tail -8 o.log | sed 's/^/TRY E /'
